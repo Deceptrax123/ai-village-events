@@ -56,35 +56,8 @@ if (location.protocol !== "file:") {
 }
 
 const dialog = document.querySelector("dialog");
-const pair = document.querySelector("#pair");
-const transcript = document.querySelector(".transcript");
 const exampleLink = document.querySelector("#example-link");
-
-function setupExample(turns) {
-  const rooms = new Map();
-  for (const turn of turns) {
-    if (turn.pass) continue;
-    const names = [turn.from, ...turn.to].sort().join(" & ");
-    if (!rooms.has(names)) {
-      rooms.set(names, []);
-      pair.add(new Option(names));
-    }
-    rooms.get(names).push(turn);
-  }
-  function showPair() {
-    transcript.replaceChildren();
-    for (const turn of rooms.get(pair.value)) {
-      const li = document.createElement("li");
-      const speaker = document.createElement("strong");
-      speaker.textContent = turn.from;
-      const message = document.createElement("p");
-      message.textContent = turn.message;
-      li.append(speaker, message);
-      transcript.append(li);
-    }
-  }
-  pair.addEventListener("change", showPair);
-  showPair();
+if (dialog.showModal) {
   exampleLink.setAttribute("aria-haspopup", "dialog");
   exampleLink.addEventListener("click", event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -98,13 +71,6 @@ function setupExample(turns) {
         event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
   });
 }
-if (dialog.showModal && location.protocol !== "file:") {
-  fetch("skills/village-networking/assets/example.json")
-    .then(response => response.json())
-    .then(setupExample)
-    .catch(() => { /* The link still opens the example on GitHub. */ });
-}
-
 const nav = document.querySelectorAll('nav a[href^="#"]');
 function updateNav() {
   const section = location.hash === "#residencies" ? "#residencies" : "#networking";

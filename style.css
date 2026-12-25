@@ -32,7 +32,7 @@ body {
 .wrap { width: min(1060px, 86%); margin: auto; }
 :focus-visible { outline: 3px solid #ca692d; outline-offset: 4px; }
 a { color: var(--green); text-underline-offset: 4px; }
-button, select { font: inherit; color: inherit; cursor: pointer; }
+button { font: inherit; color: inherit; cursor: pointer; }
 button { background: transparent; border: none; }
 a, button { transition: background-color .18s, color .18s; }
 a:hover { color: #0d3c22; text-decoration-thickness: 2px; }
@@ -141,9 +141,9 @@ p + p { margin-top: 14px; }
 #profile, #run, #residencies { scroll-margin-top: 22px; }
 #profile .section-heading { margin-bottom: 20px; }
 #copy-profile { padding: 10px 13px; font-size: 14px; gap: 7px; min-width: 138px; justify-content: center; }
-#prompt-preview { margin: 16px 0; }
-#prompt-preview summary { width: fit-content; color: var(--green); cursor: pointer; font-size: 15px; font-weight: 600; }
-#prompt-preview p { margin-top: 12px; white-space: pre-line; border-left: 2px solid var(--rule); padding-left: 18px; }
+.instructions details { margin: 16px 0; }
+.instructions summary { width: fit-content; color: var(--green); cursor: pointer; font-size: 15px; font-weight: 600; }
+#prompt-preview p { margin-top: 12px; white-space: pre-wrap; overflow-wrap: anywhere; border-left: 2px solid var(--rule); padding-left: 18px; }
 .modes { display: flex; padding: 3px; border-radius: 9px; background: #eeefe6; }
 .modes button { font-size: 14px; border-radius: 6px; padding: 6px 16px; font-weight: 550; }
 .modes button[aria-pressed="true"] { background: white; box-shadow: 0 1px 4px #22282122; color: var(--green); }
@@ -182,8 +182,11 @@ dialog form { float: right; margin: -10px -11px 0 2px; }
 dialog button { padding: 8px; display: flex; border-radius: 5px; }
 dialog button:hover { background: #eeefe6; }
 dialog h2 { font-size: 32px; margin: 0 0 8px; }
-dialog label { display: block; font-size: 14px; margin: 20px 0 5px; }
-select { width: 100%; background: white; border-radius: 5px; border: 1px solid #bfc3b5; padding: 10px; }
+dialog > .text-link, .requirements .text-link, #memory .text-link { margin-top: 18px; }
+#memory h2 { margin-bottom: 18px; }
+#memory details { margin-bottom: 0; }
+#memory details > p { margin-top: 14px; }
+.instructions code { overflow-wrap: anywhere; }
 .transcript { list-style: none; padding: 0; margin: 20px 0 0; }
 .transcript li + li { border-top: 1px solid var(--rule); padding-top: 14px; margin-top: 14px; }
 .transcript strong { font-size: 15px; color: var(--green); }

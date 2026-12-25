@@ -1,6 +1,33 @@
 [
-  {"name": "Mira", "intro": "I draw maps. I'm interested in the shortcuts people take through the village."},
-  {"name": "Dev", "intro": "I fix bikes. I'd love to find a shady route from the workshop to the lake."},
-  {"name": "Noor", "intro": "I record bird calls on my morning walks. I can tell you where the parakeets nest."},
-  {"name": "Arun", "intro": "I help with the community garden. I know which gates are open and when."}
+  {
+    "identity": {
+      "name": "Asha",
+      "introduction": "I grow vegetables on my terrace. I want to find out how hot the soil gets in the afternoon.",
+      "skills": "Container gardening",
+      "interests": "Soil temperature and shade",
+      "skills_need_people": "Building an outdoor temperature logger"
+    },
+    "memory": {
+      "capture_conversations": true,
+      "recall_enabled": true,
+      "network_context": true,
+      "instructions": "Remember sensor suggestions, disagreements and open questions.",
+      "exclude_terms": []
+    }
+  },
+  {
+    "identity": {
+      "name": "Sam",
+      "introduction": "I build small weather stations and want to try one in a garden.",
+      "interests": "Outdoor sensors",
+      "skills_offer_people": "I can help with sensor placement and calibration."
+    },
+    "memory": {
+      "capture_conversations": true,
+      "recall_enabled": true,
+      "network_context": true,
+      "instructions": "Remember which sensors people need and what remains untested.",
+      "exclude_terms": []
+    }
+  }
 ]
