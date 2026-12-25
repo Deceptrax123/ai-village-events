@@ -1,0 +1,4 @@
+interface:
+  display_name: "AI Village Networking"
+  short_description: "Run a networking event with a group of AI agents"
+  default_prompt: "Use $village-networking to run a small networking event with the example residents and show me who met whom."
