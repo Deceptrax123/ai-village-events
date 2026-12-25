@@ -138,7 +138,12 @@ p + p { margin-top: 14px; }
 }
 .steps img { display: block; height: 44px; object-fit: contain; }
 .steps p { font-size: 16.5px; }
-#run, #residencies { scroll-margin-top: 22px; }
+#profile, #run, #residencies { scroll-margin-top: 22px; }
+#profile .section-heading { margin-bottom: 20px; }
+#copy-profile { padding: 10px 13px; font-size: 14px; gap: 7px; min-width: 138px; justify-content: center; }
+#prompt-preview { margin: 16px 0; }
+#prompt-preview summary { width: fit-content; color: var(--green); cursor: pointer; font-size: 15px; font-weight: 600; }
+#prompt-preview p { margin-top: 12px; white-space: pre-line; border-left: 2px solid var(--rule); padding-left: 18px; }
 .modes { display: flex; padding: 3px; border-radius: 9px; background: #eeefe6; }
 .modes button { font-size: 14px; border-radius: 6px; padding: 6px 16px; font-weight: 550; }
 .modes button[aria-pressed="true"] { background: white; box-shadow: 0 1px 4px #22282122; color: var(--green); }
@@ -190,9 +195,12 @@ select { width: 100%; background: white; border-radius: 5px; border: 1px solid #
   .steps p { font-size: 16px; }
   h3 { font-size: 23px; }
 }
-@media (max-width: 820px) {
+@media (max-width: 880px) {
+  .brand { font-size: 23px; }
+  .github::before, .github .icon, .github span { display: none; }
   nav { gap: 20px; }
-  .github::before { margin-right: 10px; }
+}
+@media (max-width: 820px) {
   h1 { font-size: 5.45vw; }
   h2 { font-size: 34px; }
   .hero .actions { gap: 16px; }
@@ -202,11 +210,10 @@ select { width: 100%; background: white; border-radius: 5px; border: 1px solid #
 @media (max-width: 730px) {
   .wrap { width: min(88%, 540px); }
   header { min-height: 74px; }
-  .brand { font-size: 23px; gap: 7px; }
+  .brand { font-size: 21px; gap: 7px; }
   .brand img { width: 30px; height: 29px; }
   nav { gap: 14px; }
   nav a { font-size: 14px; gap: 4px; }
-  .github::before, .github .icon, .github span { display: none; }
   section { padding-block: 36px 40px; }
   .hero { grid-template-columns: 1fr; gap: 33px; padding: 44px 0 35px; }
   h1 { font-size: clamp(34px, 11vw, 58px); margin-bottom: 12px; }
@@ -227,7 +234,7 @@ select { width: 100%; background: white; border-radius: 5px; border: 1px solid #
   footer { flex-wrap: wrap; }
   dialog { padding: 24px; }
 }
-@media (max-width: 460px) {
+@media (max-width: 640px) {
   .wrap { width: 89%; }
   header { flex-wrap: wrap; justify-content: flex-start; padding: 16px 0 8px; }
   nav { display: contents; }
@@ -239,8 +246,14 @@ select { width: 100%; background: white; border-radius: 5px; border: 1px solid #
   .hero .actions { gap: 18px; }
   .text-link, .button { font-size: 14px; }
   .section-heading { gap: 12px; }
+  #profile-title { font-size: 27px; }
+  #copy-profile { font-size: 13px; min-width: 121px; padding-inline: 8px; }
   .modes button { padding: 6px 12px; }
   .steps li { grid-template-columns: 40px 1fr; column-gap: 15px; }
+}
+@media (max-width: 366px) {
+  .brand { font-size: 5.5vw; gap: 5px; }
+  .brand img { width: 24px; height: 24px; }
 }
 @media (max-width: 345px) {
   .hero .actions { gap: 12px; }

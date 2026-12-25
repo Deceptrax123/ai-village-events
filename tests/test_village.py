@@ -41,6 +41,51 @@ class VillageTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 village.new_event(invalid, 3, 42, "simulation")
 
+    def test_individual_profiles_match_roster(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            for index, person in enumerate(self.profiles):
+                (folder / f"{index}.json").write_text(json.dumps(person))
+            (folder / "notes.txt").write_text("host notes")
+            event = village.new_event(
+                village.read_profiles(folder), 3, 42, "simulation"
+            )
+            self.assertEqual(event, self.event)
+            (folder / "extra.json").write_text('{"name":"MIRA","intro":"Other person"}')
+            with self.assertRaisesRegex(ValueError, "distinct display name"):
+                village.new_event(village.read_profiles(folder), 3, 42, "simulation")
+
+    def test_unapproved_fields_and_invalid_input_stop_before_model_calls(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / "first.json").write_text(json.dumps(self.profiles[0]))
+            path = folder / "event.json"
+            args = [
+                "village.py",
+                "run",
+                "--model",
+                "test",
+                "--profiles",
+                str(folder),
+                "--out",
+                str(path),
+            ]
+            for data in [
+                "invalid",
+                "[]",
+                '{"name":"N","intro":"hi","private":"note"}',
+                json.dumps({"name": "N", "intro": "x" * 601}),
+            ]:
+                (folder / "second.json").write_text(data)
+                with (
+                    patch.object(sys, "argv", args),
+                    patch("village.model_choice") as decide,
+                    self.assertRaisesRegex(ValueError, "second.json"),
+                ):
+                    village.main()
+                decide.assert_not_called()
+                self.assertFalse(path.exists())
+
     def test_invalid_action_does_not_advance(self):
         actor, other = self.event["order"][:2]
         bad = [
@@ -160,6 +205,12 @@ class VillageTest(unittest.TestCase):
                     check=True,
                 ).stdout
 
+            self.assertEqual(
+                invoke("prompt").strip(),
+                (village.ASSETS / "profile-prompt.txt")
+                .read_text(encoding="utf-8")
+                .strip(),
+            )
             demo = invoke("demo")
             self.assertIn("Noor → Mira", demo)
             self.assertFalse((base / "runs").exists())
@@ -170,6 +221,18 @@ class VillageTest(unittest.TestCase):
                 view = invoke("act", stdin='{"pass":true}')
             self.assertEqual(invoke("show"), view)
             self.assertEqual(view.count("no exchanges"), 4)
+
+            folder = base / "runs" / "intros"
+            folder.mkdir()
+            for index, person in enumerate(self.profiles[:2]):
+                (folder / f"{index}.json").write_text(json.dumps(person))
+            first = invoke(
+                "start", "--profiles", str(folder), "--out", "runs/custom.json"
+            )
+            self.assertEqual(
+                json.loads(first)["introductions"],
+                {person["name"]: person["intro"] for person in self.profiles[:2]},
+            )
 
 
 if __name__ == "__main__":

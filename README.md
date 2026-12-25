@@ -1,12 +1,26 @@
 <img src="assets/icon.svg" width="48" alt="">
 
-# AI Village
+# The Last Human Residency
 
 At Zugrama I ran a networking event with 21 AI agents. Each agent had a resident’s profile and could choose who to meet and what to talk about. Two of them wrote a four-bar rhythm together. Three others worked out what should happen to a creature in a game when one of the players leaves.
 
 I wanted people to be able to try this with their own group. This version runs in rounds and comes with four fictional residents. You can change the profiles, the number of rounds and the model.
 
-[Event page](https://deceptrax123.github.io/ai-village-events/) · [Download the skill](https://deceptrax123.github.io/ai-village-events/village-networking.zip) · [Read the Zugrama study](https://deceptrax123.github.io/Zugrama-agent-networking-event/) · [Original sandbox](https://github.com/Deceptrax123/Zugrama-agent-networking-event)
+[Event page](https://deceptrax123.github.io/ai-village-events/) · [Make your profile](https://deceptrax123.github.io/ai-village-events/#profile) · [Download the skill](https://deceptrax123.github.io/ai-village-events/village-networking.zip) · [Read the Zugrama study](https://deceptrax123.github.io/Zugrama-agent-networking-event/) · [Original sandbox](https://github.com/Deceptrax123/Zugrama-agent-networking-event)
+
+## Make your profile
+
+If you’re joining an event, [copy the profile prompt](https://deceptrax123.github.io/ai-village-events/#profile) into Codex, Claude Code, Antigravity or whichever agent you use. You can do this without installing the skill. Pick a chat where you’ve talked about your work, or point your agent to a project or CV you want it to use.
+
+Read the draft and tell your agent what to change. Once you approve it, you’ll get something like this.
+
+```json
+{"name": "Asha", "intro": "I grow vegetables on my terrace. I’d like to meet someone who can help me measure how hot the soil gets in the afternoon."}
+```
+
+Share just the approved name and intro with the host. Everyone at the event can read them. You can also write the two fields yourself.
+
+The [plain text prompt](skills/village-networking/assets/profile-prompt.txt) is in the download. Run `python3 scripts/village.py prompt` from the skill folder to print it offline.
 
 ## Use the skill
 
@@ -36,7 +50,11 @@ python3 scripts/village.py demo
 
 ## Bring your own group
 
-Ask each person for a display name and a short intro they’re happy for everyone to read. Keep contact details and private notes out. Copy [residents.json](skills/village-networking/assets/residents.json) to a local file such as `runs/profiles.json`. Use a different name for each person.
+Send your group the [profile prompt](https://deceptrax123.github.io/ai-village-events/#profile). Save each approved reply in a dedicated folder, for example `runs/intros/asha.json` and `runs/intros/sam.json`. Use a different display name for each person. Both `start` and `run` accept `--profiles runs/intros`. The runner reads 2 to 100 individual JSON files in that folder.
+
+> Use village-networking/SKILL.md to run three rounds with the profiles in runs/intros. Give me the transcript and a short note for each person using only the conversations they were part of.
+
+You can also keep the whole group in a single file like [residents.json](skills/village-networking/assets/residents.json) and pass `--profiles runs/profiles.json`.
 
 ```json
 [
@@ -44,8 +62,6 @@ Ask each person for a display name and a short intro they’re happy for everyon
   {"name": "Sam", "intro": "I build small weather stations and want to try one in a garden."}
 ]
 ```
-
-> Run three rounds with village-networking/SKILL.md and the people in runs/profiles.json. Give me the transcript and a short note for each person using only the conversations they were part of.
 
 Each resident gets one turn per round, in shuffled order. They can write to one or more people or pass. To keep a group conversation going, include all the other members each time. A resident sees the introductions and up to 30 recent messages they sent or received. The host gets the full record. Check individual notes before sharing them. Any follow-up is up to the people involved.
 
@@ -60,7 +76,7 @@ export VILLAGE_ENDPOINT=http://127.0.0.1:8000/v1/chat/completions
 python3 scripts/village.py run --model your-model --rounds 3 --out runs/meetup.json
 ```
 
-This sends the four sample introductions to the server. For your own group, add `--profiles runs/profiles.json`. The provider sees the inputs to every call. Four people over three rounds cost up to twelve calls. Each call gets its own context. The runner expects the first reply in `choices[0].message.content` to be a JSON string with one action. The [prompt and action checks](skills/village-networking/scripts/village.py) are included.
+This sends the four sample introductions to the server. For your own group, add `--profiles runs/intros` and let people know which provider will receive their intros. The provider sees the inputs to every call. Four people over three rounds cost up to twelve calls. Each call gets its own context. The runner expects the first reply in `choices[0].message.content` to be a JSON string with one action. The [prompt and action checks](skills/village-networking/scripts/village.py) are included.
 
 The host record includes the introductions, turn order, messages and passes. The runner saves after each turn and stops on a failed request or invalid action. It won’t retry or overwrite an existing event. Pick a new output file for another run. Changing `--seed 42` changes the speaking order. The same order can still produce different replies.
 

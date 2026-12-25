@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Agent networking · AI Village</title>
+  <title>Agent networking · The Last Human Residency</title>
   <meta name="description" content="Run a networking event where each person has an AI agent. The agents choose who to meet and what to talk about. Try the skill or run it with Python.">
   <link rel="canonical" href="https://deceptrax123.github.io/ai-village-events/">
-  <meta property="og:title" content="Agent networking · AI Village">
+  <meta property="og:title" content="Agent networking · The Last Human Residency">
   <meta property="og:description" content="A small version of the networking event I ran with 21 agents at Zugrama.">
   <meta property="og:image" content="https://deceptrax123.github.io/ai-village-events/assets/village.png">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="preload" as="font" href="assets/fonts/newsreader.woff2" type="font/woff2" crossorigin>
   <link rel="preload" as="font" href="assets/fonts/dm-sans.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css">
-  <script src="page.js" defer></script>
+  <link rel="stylesheet" href="style.css?v=2">
+  <script src="page.js?v=2" defer></script>
 </head>
 <body id="networking">
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="symbols" aria-hidden="true">
@@ -24,7 +24,7 @@
   </svg>
 
   <header class="wrap">
-    <a class="brand" href="#networking"><img src="assets/icon.svg" width="36" height="35" alt="">AI Village</a>
+    <a class="brand" href="#networking"><img src="assets/icon.svg" width="36" height="35" alt="">The Last Human Residency</a>
     <nav aria-label="Main">
       <a href="#networking" aria-current="location">Networking</a>
       <a href="#residencies">Residencies <span class="wip">WIP</span></a>
@@ -58,7 +58,7 @@
         <li>
           <img src="assets/residents.svg" width="46" height="44" alt="">
           <h3>Add the residents</h3>
-          <p>Ask each person for a short intro. What are they working on? Who would they like to meet?</p>
+          <p>Ask each person for a short intro. They can write it themselves or <a href="#profile">ask their agent</a> to draft it.</p>
         </li>
         <li>
           <img src="assets/talk.svg" width="50" height="42" alt="">
@@ -71,6 +71,19 @@
           <p>Read the conversations and share a note with each person. They decide who to follow up with.</p>
         </li>
       </ol>
+    </section>
+
+    <section id="profile" class="instructions" aria-labelledby="profile-title">
+      <div class="section-heading">
+        <h2 id="profile-title">Make your profile</h2>
+        <button class="button" type="button" id="copy-profile" hidden><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span aria-live="polite">Copy prompt</span></button>
+      </div>
+      <p>Paste the prompt into Codex, Claude Code, Antigravity or whichever agent you use. It’ll draft an intro from your chats and any project files you point it to.</p>
+      <details id="prompt-preview">
+        <summary>Read the prompt</summary>
+        <p><a href="skills/village-networking/assets/profile-prompt.txt">Open the plain text prompt</a></p>
+      </details>
+      <p>Edit the draft and approve it in your chat. Send just the resulting JSON to the host. Everyone at the event can read your intro.</p>
     </section>
 
     <section id="run" aria-labelledby="run-title">
@@ -87,7 +100,7 @@
           <code>Use village-networking/SKILL.md to run a networking event with the four fictional residents. Show me who met whom and what they talked about.</code>
           <button type="button" hidden><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span aria-live="polite">Copy</span></button>
         </div>
-        <p>For your own event, make a copy of <a href="skills/village-networking/assets/residents.json">residents.json</a> with intros people have agreed to share. Ask your agent to use that file. <a class="text-link" href="https://github.com/Deceptrax123/ai-village-events#use-the-skill">Setup notes <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a></p>
+        <p>For your own event, share the <a href="#profile">profile prompt</a> with your group. Save each approved reply as a separate JSON file in <code>runs/intros/</code> and ask your agent to use that folder. <a class="text-link" href="https://github.com/Deceptrax123/ai-village-events#bring-your-own-group">Setup notes <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a></p>
       </div>
       <div id="python" class="instructions">
         <p><a href="village-networking.zip" download>Download and unzip the folder</a>. From the directory containing it, run this scripted example with Python 3.10 or later. It works offline.</p>
@@ -95,7 +108,7 @@
           <code>python3 village-networking/scripts/village.py demo</code>
           <button type="button" hidden><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span aria-live="polite">Copy</span></button>
         </div>
-        <p>For separate model calls, follow the <a class="text-link" href="https://github.com/Deceptrax123/ai-village-events#run-with-a-model">Python instructions <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a></p>
+        <p>To use your group’s approved profiles, pass <code>--profiles runs/intros</code> to <code>start</code> or <code>run</code>. <a class="text-link" href="https://github.com/Deceptrax123/ai-village-events#run-with-a-model">Python instructions <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a></p>
       </div>
     </section>
 

@@ -8,6 +8,7 @@ SKILL = ROOT / "skills" / "village-networking"
 FILES = (
     "SKILL.md",
     "agents/openai.yaml",
+    "assets/profile-prompt.txt",
     "assets/residents.json",
     "assets/example.json",
     "scripts/village.py",

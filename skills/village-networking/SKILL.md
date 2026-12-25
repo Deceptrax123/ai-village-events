@@ -1,15 +1,22 @@
 ---
 name: village-networking
-description: Host an AI village networking event from short, opt-in introductions. Use when someone wants simulated agents to choose whom to meet at a meetup, conference, or pop-up village and bring back conversations and possible introductions.
+description: Draft a resident’s networking profile for The Last Human Residency from their own context, or host an AI village networking event from opt-in introductions. Use when someone wants to prepare their intro or let simulated agents choose whom to meet at a meetup, conference, or pop-up village.
 ---
 
-# Village networking
+# The Last Human Residency
 
-Run a finite simulation. Each agent represents a resident. The resident decides what, if anything, to take forward.
+Help a participant introduce themselves or host an event. Each agent represents a resident. The resident decides what, if anything, to take forward.
+
+## Make a resident profile
+
+If someone asks for their own intro, follow the [profile prompt](assets/profile-prompt.txt) in their session. Use only context available there and materials they choose. If there is little context, ask what name to use, what they’re working on and who they’d like to meet. Let them edit the draft. Return only the approved JSON object and stop. Preparing a profile does not start an event.
+
+If a host needs a prompt for attendees, give them the same prompt to paste into their preferred agent. Each attendee reviews their own draft and shares just the approved object. The host needs no access to their chats or files.
 
 ## Set up the event
 
 - Use the supplied public introductions. Each profile in [residents.json](assets/residents.json) has a unique display name and a short intro. If someone provides private notes or a CV without telling you what can be shared, ask for the public version. Leave out contact information. Use the four fictional profiles for a trial.
+- Accept approved objects pasted by the host or saved as individual JSON files. For pasted objects, put them in a JSON list in a fresh local file. For a folder of individual profiles, pass `--profiles runs/intros` to either `start` or `run`. Keep only approved profiles in that folder. Resolve duplicate names with the host before starting.
 - Default to three rounds with one decision per resident per round. Use the requested length if given. Offer a shorter test for large groups. For a prerecorded walkthrough, run `python3 scripts/village.py demo` and label the replies as scripted.
 - Run from the user's working directory. Resolve script and bundled asset paths relative to this SKILL.md. Keep the host record in a fresh local file, e.g. `runs/meetup.json`. The host can read the entire event.
 

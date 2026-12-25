@@ -13,26 +13,46 @@ for (const button of buttons) {
 selectMode(buttons[0]);
 modes.hidden = false;
 
-for (const button of document.querySelectorAll(".snippet button")) {
+function enableCopy(button, source) {
   const label = button.querySelector("span");
-  const code = button.previousElementSibling;
+  const initial = label.textContent;
   let timer;
   button.hidden = false;
   button.addEventListener("click", async () => {
     try {
-      await navigator.clipboard.writeText(code.textContent);
+      await navigator.clipboard.writeText(source.textContent);
       label.textContent = "Copied";
     } catch {
       const range = document.createRange();
-      range.selectNodeContents(code);
+      const preview = source.closest("details");
+      if (preview) preview.open = true;
+      range.selectNodeContents(source);
       const selection = window.getSelection();
       selection.removeAllRanges();
       selection.addRange(range);
       label.textContent = "Text selected";
     }
     clearTimeout(timer);
-    timer = setTimeout(() => { label.textContent = "Copy"; }, 2000);
+    timer = setTimeout(() => { label.textContent = initial; }, 2000);
   });
+}
+
+for (const button of document.querySelectorAll(".snippet button")) {
+  enableCopy(button, button.previousElementSibling);
+}
+
+const promptPreview = document.querySelector("#prompt-preview p");
+if (location.protocol !== "file:") {
+  fetch(promptPreview.querySelector("a").href)
+    .then(response => {
+      if (!response.ok) throw new Error("Profile prompt unavailable");
+      return response.text();
+    })
+    .then(text => {
+      promptPreview.textContent = text.trim();
+      enableCopy(document.querySelector("#copy-profile"), promptPreview);
+    })
+    .catch(() => { /* Keep the direct link for manual copying. */ });
 }
 
 const dialog = document.querySelector("dialog");
@@ -87,8 +107,9 @@ if (dialog.showModal && location.protocol !== "file:") {
 
 const nav = document.querySelectorAll('nav a[href^="#"]');
 function updateNav() {
+  const section = location.hash === "#residencies" ? "#residencies" : "#networking";
   for (const link of nav) {
-    if (link.hash === (location.hash || "#networking")) {
+    if (link.hash === section) {
       link.setAttribute("aria-current", "location");
     } else {
       link.removeAttribute("aria-current");

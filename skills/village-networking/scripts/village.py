@@ -28,12 +28,38 @@ def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def read_profiles(path):
+    """Read a roster, or one approved profile per file in a dedicated folder."""
+    if not path.is_dir():
+        return read_json(path)
+    files = sorted(path.glob("*.json"))
+    if not 2 <= len(files) <= 100:
+        raise ValueError("The profile folder needs 2 to 100 individual .json files.")
+    profiles = []
+    for file in files:
+        if file.is_symlink() or not file.is_file():
+            raise ValueError(f"Expected a regular profile file at {file}.")
+        try:
+            profile = read_json(file)
+            validate_profile(profile)
+        except ValueError as error:
+            raise ValueError(f"{file.name} — {error}") from error
+        profiles.append(profile)
+    return profiles
+
+
 def clean(value, limit):
     if not isinstance(value, str) or not 0 < len(value.strip()) <= limit:
         raise ValueError(f"Expected non-empty text of up to {limit} characters.")
     if not value.isprintable():
         raise ValueError("Use single-line text without control characters.")
     return value.strip()
+
+
+def validate_profile(profile):
+    if not isinstance(profile, dict) or set(profile) != {"name", "intro"}:
+        raise ValueError("Each profile needs exactly a name and a public intro.")
+    return clean(profile["name"], 60), clean(profile["intro"], 600)
 
 
 def new_event(profiles, rounds, seed, mode):
@@ -44,13 +70,11 @@ def new_event(profiles, rounds, seed, mode):
     board = {}
     names = set()
     for profile in profiles:
-        if not isinstance(profile, dict) or set(profile) != {"name", "intro"}:
-            raise ValueError("Each profile needs exactly a name and a public intro.")
-        name = clean(profile["name"], 60)
+        name, intro = validate_profile(profile)
         if name.casefold() in names:
             raise ValueError("Each resident needs a distinct display name.")
         names.add(name.casefold())
-        board[name] = clean(profile["intro"], 600)
+        board[name] = intro
     rng = random.Random(seed)
     order = []
     for _ in range(rounds):
@@ -182,12 +206,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("demo", help="Replay a scripted event offline")
+    commands.add_parser("prompt", help="Print the profile prompt for any agent")
     for action, help_text in [
         ("start", "Start a turn-by-turn simulation"),
         ("run", "Send each turn to the configured model"),
     ]:
         sub = commands.add_parser(action, help=help_text)
-        sub.add_argument("--profiles", type=Path, default=RESIDENTS)
+        sub.add_argument(
+            "--profiles",
+            type=Path,
+            default=RESIDENTS,
+            help="A JSON list or a folder with one .json file per resident",
+        )
         sub.add_argument("--rounds", type=int, default=3)
         sub.add_argument("--seed", type=int, default=42)
         sub.add_argument("--out", type=Path, default=Path("runs/event.json"))
@@ -203,6 +233,9 @@ def main():
         sub.add_argument("out", type=Path, nargs="?", default=Path("runs/event.json"))
     args = parser.parse_args()
 
+    if args.command == "prompt":
+        print((ASSETS / "profile-prompt.txt").read_text(encoding="utf-8").strip())
+        return
     if args.command == "demo":
         event = new_event(read_json(RESIDENTS), 3, 42, "scripted example")
         for choice in read_json(ASSETS / "example.json"):
@@ -214,7 +247,7 @@ def main():
     if args.command in ("start", "run"):
         live = args.command == "run"
         event = new_event(
-            read_json(args.profiles),
+            read_profiles(args.profiles),
             args.rounds,
             args.seed,
             "model" if live else "simulation",
