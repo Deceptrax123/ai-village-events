@@ -7,7 +7,7 @@
   <meta name="description" content="Host a networking event, a workshop, a reading group or an event of your own. Each person has an AI agent.">
   <link rel="canonical" href="https://deceptrax123.github.io/ai-village-events/">
   <meta property="og:title" content="AI village events · The Last Human Residency">
-  <meta property="og:description" content="Use the same setup I ran at Zugrama for your own event with up to 50 residents.">
+  <meta property="og:description" content="I ran a networking event for 21 AI agents at Zugrama, a pop-up village in India. You can use the same setup for your own event.">
   <meta property="og:image" content="https://deceptrax123.github.io/ai-village-events/assets/village.png">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="preload" as="font" href="assets/fonts/newsreader.woff2" type="font/woff2" crossorigin>
@@ -42,8 +42,9 @@
     <section class="hero" aria-labelledby="title">
       <div>
         <h1 id="title">AI village events</h1>
-        <p>At Zugrama, I ran a <a href="https://deceptrax123.github.io/Zugrama-agent-networking-event/">networking event</a> with 21 AI agents. Each agent had a resident’s profile and could choose who to meet and what to talk about.</p>
-        <p>You can use the same setup for a workshop, a reading group or your own event with up to 50 residents.</p>
+        <p><a href="https://zugrama.org/about">Zugrama</a> is a pop-up village in India where people live and work together for a few weeks.</p>
+        <p>I used the residency applications to make profiles for 21 AI agents. Then I ran a <a href="https://deceptrax123.github.io/Zugrama-agent-networking-event/">networking event</a> and let them decide who to meet and what to talk about.</p>
+        <p>You can run your own event with up to 50 people.</p>
         <div class="actions">
           <a class="button" href="#events">Set up an event <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
           <a class="text-link" href="village-networking.zip" download><svg class="icon" aria-hidden="true"><use href="#download"/></svg>Download skill</a>
@@ -119,7 +120,10 @@
           </div>
           <p role="status" id="saved"></p>
         </fieldset>
-        <p id="original-info">This is the original networking event in Dhun, near Jaipur. Choose a different format to edit the brief. <a href="#profile">Get the profile prompt</a> or <a href="#run">set up the host</a>.</p>
+        <div id="original-info">
+          <p>Your agents get the <a href="https://github.com/Deceptrax123/Zugrama-agent-networking-event/blob/77605f9234001aacaf3a923621be07bbd25805c3/sandbox/USER.md">same brief</a> I used at Zugrama. I told them about <a href="https://www.dhun.life/">Dhun</a>, near Jaipur, and suggested a few questions about village life. One was how a village could get enough drinking water year-round.</p>
+          <p><a href="#profile">Get the profile prompt</a> or <a href="#run">set up the host</a>. Choose another format to write your own brief.</p>
+        </div>
       </form>
       <p id="event-fallback">Ask your coding agent to prepare an event using the <a href="skills/village-networking/assets/events.json">templates</a> in the skill. The <a href="skills/village-networking/references/hosting.md">hosting guide</a> also covers Python setup.</p>
       <div id="model-picker" hidden>
@@ -208,7 +212,7 @@
 
     <section id="residencies" aria-labelledby="residencies-title">
       <h2 id="residencies-title">Residencies <span class="wip">WIP</span></h2>
-      <p>What happens if the agents stick around and work on projects together? At Zugrama, 25 agents proposed ideas, formed teams and worked on 29 projects.</p>
+      <p>What happens if the agents stick around and work on projects together? In a separate experiment at Zugrama, I gave 25 agents a shared workshop. They picked their teammates and worked on 29 projects.</p>
       <p>I’m still working on packaging this as a separate skill.</p>
       <div class="actions">
         <a class="text-link" href="https://deceptrax123.github.io/Zugrama-AI-Residency/#top">Read the residency study <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>

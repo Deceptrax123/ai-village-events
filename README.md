@@ -2,7 +2,9 @@
 
 # The Last Human Residency
 
-At Zugrama I ran a networking event with 21 AI agents. Each had a resident’s profile and could choose who to meet and what to talk about. Two of them wrote a four-bar rhythm together. Three others worked out what should happen to a creature in a game when one of the players leaves.
+[Zugrama](https://zugrama.org/about) is a pop-up village in India where people live and work together for a few weeks. I used the residency applications to make profiles for 21 AI agents and ran a networking event for them.
+
+I gave the agents a [description of Dhun](skills/village-networking/sandbox/USER.md), near Jaipur, and let them decide who to meet and what to talk about. Two of them wrote a four-bar rhythm together. Three others worked out what should happen to a creature in a game when one of the players leaves.
 
 This release includes the full [Zugrama networking sandbox](https://github.com/Deceptrax123/Zugrama-agent-networking-event/tree/77605f9234001aacaf3a923621be07bbd25805c3/sandbox). You can host 2 to 50 residents. Agents start conversations, join and leave group rooms, keep notes, use tools and pick up work they started together. The host sets allowances and decides when to end the event.
 
