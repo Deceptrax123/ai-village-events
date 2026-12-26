@@ -321,3 +321,22 @@ dialog > .text-link, .requirements .text-link, #memory .text-link { margin-top: 
   .event-picker label { padding: 8px 10px; font-size: 14px; }
   .event-grid [name="setting"] { min-height: 4.6em; }
 }
+#model-picker { margin-top: 28px; scroll-margin-top: 24px; }
+#model-picker p { font-size: 16px; }
+#model-picker .fine-print, #model-info { margin-top: 10px; font-size: 15px; overflow-wrap: anywhere; }
+.model-grid { display: flex; flex-wrap: wrap; gap: 16px 20px; margin: 18px 0 12px; max-width: 920px; }
+.model-grid label { flex: 1 1 230px; max-width: 340px; min-width: 0; font-size: 15px; color: var(--ink); font-weight: 600; }
+.model-grid select, .model-grid input {
+  display: block;
+  width: 100%;
+  border: 1px solid #c9cec0;
+  background-color: #fffefa;
+  color: var(--ink);
+  border-radius: 7px;
+  font: 400 16px/1.5 "DM Sans", Arial, sans-serif;
+  margin-top: 7px;
+  padding: 11px 12px;
+  height: 48px;
+}
+#current-model { font-size: 15px; margin-bottom: 16px; overflow-wrap: anywhere; }
+#provider-python { overflow-wrap: anywhere; }

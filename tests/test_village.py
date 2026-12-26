@@ -1,11 +1,15 @@
 """Exercise the actual Zugrama import, room, context, retrieval and reflection code."""
 
 import json
+import os
 import subprocess
 import sys
 import unittest
+import urllib.error
+import urllib.request
 from contextlib import ExitStack
 from copy import deepcopy
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
@@ -15,6 +19,7 @@ import package_skill
 
 sys.path.insert(0, str(package_skill.SKILL / "scripts"))
 import village
+from residency import server
 from residency.agent_tools import AgentTools
 from residency.cohort import LiveCohort
 from residency.config import Settings
@@ -23,6 +28,7 @@ from residency.server import ResidencyServer
 from residency.sleep_cycle import CATEGORIES, SleepCycle, validate_reflection
 from residency.store import AppError
 from scripts.check_sandbox import ScriptedGateway
+from village import providers
 
 
 def profiles(count):
@@ -92,6 +98,176 @@ class ReleaseTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     village.run_directory(run)
 
+    def test_provider_selection_and_discovery(self):
+        self.assertEqual(providers.models("hermes"), ["gpt-6.1-sol", "gpt-5.6-terra"])
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch.object(urllib.request.OpenerDirector, "open") as remote,
+        ):
+            for provider in ("openai", "anthropic", "gemini", "openrouter"):
+                with self.assertRaisesRegex(ValueError, "API_KEY"):
+                    providers.models(provider)
+            remote.assert_not_called()
+        with patch.object(
+            providers,
+            "request",
+            side_effect=[
+                {"data": [{"id": "claude-a"}], "last_id": "claude-a", "has_more": True},
+                {"data": [{"id": "claude-b"}], "has_more": False},
+            ],
+        ) as remote:
+            self.assertEqual(providers.models("anthropic"), ["claude-a", "claude-b"])
+            self.assertEqual(
+                remote.call_args.args, ("anthropic", "/models?after_id=claude-a")
+            )
+        with patch.object(
+            providers, "request", return_value={"data": [{"id": "models/gemini-test"}]}
+        ) as remote:
+            self.assertEqual(providers.models("gemini"), ["gemini-test"])
+            with self.assertRaisesRegex(AppError, "not listed"):
+                providers.ResidentGateway("gemini", "other", ["1", "2"]).check()
+            self.assertTrue(
+                all(
+                    call.args == ("gemini", "/models") for call in remote.call_args_list
+                )
+            )
+        for provider, model in (
+            ("unlisted", "test"),
+            ("hermes", "other"),
+            ("openai", None),
+            ("openai", "a --run b"),
+            ("openai", "sk-not-a-model"),
+            ("openrouter", "openrouter/auto"),
+        ):
+            with self.assertRaises(ValueError):
+                providers.selection(provider, model)
+        for rate in (None, "0", "-1", "NaN", "1e22", "1.2000001", "", False):
+            with self.assertRaises(ValueError):
+                providers.rates("openai", rate, "1")
+        with self.assertRaises(ValueError):
+            providers.rates("hermes", "1", "2")
+        self.assertEqual(providers.rates("ollama", None, None), ["2", "10"])
+
+    def test_direct_gateway_limits_and_replays(self):
+        gateway = providers.ResidentGateway("openai", "first", ["0.5", "2"])
+        payload = {
+            "model": "first",
+            "messages": [
+                {"role": "system", "content": "test"},
+                {"role": "user", "content": "{}"},
+            ],
+        }
+        path = "/v1/chat/completions"
+        headers = {"Idempotency-Key": "one"}
+        with patch.object(providers, "request") as send:
+            with self.assertRaisesRegex(AppError, "reservation"):
+                gateway.request(path, payload, headers)
+            gateway.pending.add("one")
+            with self.assertRaisesRegex(AppError, "selected resident model"):
+                gateway.request(path, {**payload, "model": "other"}, headers)
+            with self.assertRaisesRegex(AppError, "128 KiB"):
+                large = deepcopy(payload)
+                large["messages"][1]["content"] = "é" * 70000
+                gateway.request(path, large, headers)
+            send.assert_not_called()
+            send.return_value = {
+                "usage": {
+                    "prompt_tokens": 10,
+                    "completion_tokens": 3,
+                    "total_tokens": 13,
+                },
+                "choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}],
+            }
+            self.assertEqual(
+                gateway.request(path, payload, headers)["usage"]["total_tokens"], 13
+            )
+            with self.assertRaisesRegex(AppError, "reservation"):
+                gateway.request(path, payload, headers)
+            send.assert_called_once()
+        for invalid in (
+            None,
+            {},
+            {"prompt_tokens": True, "completion_tokens": 1},
+            {"prompt_tokens": 1, "completion_tokens": 2, "total_tokens": 55},
+            {"prompt_tokens": 1, "completion_tokens": providers.MAX_OUTPUT + 1},
+        ):
+            with self.assertRaisesRegex(AppError, "reservation stays held"):
+                providers.completion("openai", {**send.return_value, "usage": invalid})
+
+    def test_direct_quota_and_redaction(self):
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "private-test-key"}):
+            with (
+                patch.object(
+                    urllib.request.OpenerDirector,
+                    "open",
+                    return_value=BytesIO(
+                        b'{"residency_provider_error":{"code":"usage_limit_reached"}}'
+                    ),
+                ),
+                self.assertRaisesRegex(AppError, "valid response"),
+            ):
+                providers.request("openai", "/chat/completions", b"{}")
+            for code in (429, 401, 503):
+                error = urllib.error.HTTPError(
+                    "https://example.test",
+                    code,
+                    "private-test-key",
+                    {},
+                    BytesIO(b"private"),
+                )
+                with patch.object(
+                    urllib.request.OpenerDirector, "open", side_effect=error
+                ) as send:
+                    if code == 429:
+                        from residency.provider_limits import (
+                            ProviderQuotaPause,
+                            check_completion,
+                        )
+
+                        with self.assertRaises(ProviderQuotaPause):
+                            check_completion(
+                                providers.request("openai", "/chat/completions", b"{}")
+                            )
+                    else:
+                        with self.assertRaises(AppError) as caught:
+                            providers.request("openai", "/chat/completions", b"{}")
+                        self.assertNotIn("private", str(caught.exception))
+                    send.assert_called_once()
+
+    def test_memory_extractor_rejects_placeholder_before_storage(self):
+        with patch.dict(os.environ), TemporaryDirectory() as directory:
+            from scripts import memory_service
+
+            data = Path(directory)
+            (data / "service.json").write_text('{"key":"test-only"}')
+            mem0 = Mock()
+            model = mem0.Memory.from_config.return_value.llm
+            generate = model.generate_response
+            with (
+                patch.dict(sys.modules, {"mem0": mem0}),
+                patch.object(memory_service, "DATA", data),
+                patch.object(memory_service, "ThreadingHTTPServer"),
+                patch.object(memory_service.signal, "signal"),
+                patch("builtins.print"),
+            ):
+                memory_service.main()
+
+            messages = [{"role": "user", "content": "Asha: I can repair a violin."}]
+            for text in ("attributed memory", " Attributed Memory ", " ", None):
+                generate.return_value = json.dumps(
+                    {"memory": [{"id": "0", "text": text}]}
+                )
+                with self.assertRaisesRegex(ValueError, "placeholder"):
+                    model.generate_response(messages)
+            for notes in ([], [{"id": "0", "text": messages[0]["content"]}]):
+                generate.return_value = json.dumps({"memory": notes})
+                self.assertEqual(
+                    model.generate_response(messages), generate.return_value
+                )
+            prompt, statement = generate.call_args.args[0]
+            self.assertNotIn("attributed memory", prompt["content"])
+            self.assertEqual(statement, messages[0])
+
     def test_download(self):
         with TemporaryDirectory() as directory:
             path = Path(directory)
@@ -115,6 +291,32 @@ class ReleaseTest(unittest.TestCase):
                 run(script, "prompt").strip(),
                 (root / "assets/profile-prompt.txt").read_text().strip(),
             )
+            self.assertEqual(
+                run(script, "models", "--provider", "hermes").splitlines(),
+                providers.models("hermes"),
+            )
+            self.assertTrue(
+                run(
+                    script,
+                    "prompt",
+                    "--provider",
+                    "anthropic",
+                    "--model",
+                    "claude-test",
+                ).startswith("The organizer plans to use Anthropic (claude-test)")
+            )
+            run(
+                script,
+                "setup",
+                "--run",
+                "second",
+                "--provider",
+                "hermes",
+                "--model",
+                "gpt-5.6-terra",
+            )
+            with village.launcher(root / "sandbox/.data/events/second") as live:
+                self.assertEqual(live.setup()["network_model"], "gpt-5.6-terra")
             run(script, "setup")
             config = json.loads(
                 (root / "sandbox/.data/live-residency/setup.json").read_text()
@@ -170,7 +372,7 @@ class HostTest(unittest.TestCase):
         self.resources = ExitStack()
         self.addCleanup(self.resources.close)
 
-    def make_host(self, people, config=None):
+    def make_host(self, people, config=None, factory=None):
         if config is None:
             tests_dir = village.SANDBOX / ".data"
             tests_dir.mkdir(mode=0o700, exist_ok=True)
@@ -184,7 +386,11 @@ class HostTest(unittest.TestCase):
         self.gateway = ScriptedGateway({})
 
         def open_server():
-            server = ResidencyServer(("127.0.0.1", 0), config, hermes=self.gateway)
+            server = (
+                factory(("127.0.0.1", 0), config)
+                if factory
+                else ResidencyServer(("127.0.0.1", 0), config, hermes=self.gateway)
+            )
             server.continue_existing_rooms = True
             server.sandbox = LiveCohort(server)
             return server
@@ -260,6 +466,143 @@ class HostTest(unittest.TestCase):
         self.assertEqual(self.event.state["completed_calls"], len(members))
         self.assertEqual(self.event.state["message_count"], len(members))
         self.assertIsNone(self.event.state["max_calls"])
+
+    def test_each_provider_runs_a_three_resident_event(self):
+        # Use the actual named host, ledger and HTTP request builders. Only
+        # replace the remote provider and the local GPU service.
+        base = village.SANDBOX / ".data"
+        base.mkdir(exist_ok=True, mode=0o700)
+        root = Path(self.resources.enter_context(TemporaryDirectory(dir=base)))
+        self.resources.enter_context(
+            patch.object(village, "run_directory", side_effect=lambda run: root / run)
+        )
+        source = root / "event.json"
+        source.write_text(json.dumps(village.EVENTS["templates"]["workshop"]))
+        for provider, info in providers.PROVIDERS.items():
+            if provider == "hermes":
+                continue
+            with self.subTest(provider=provider):
+                self.run_provider_case(provider, info, source, root)
+
+    def run_provider_case(self, provider, info, source, root):
+        model = info["models"][0]
+        sent = []
+        routes = []
+
+        def respond(req, timeout):
+            self.assertTrue(req.full_url.startswith(info["base"] + "/"))
+            headers = {k.lower(): v for k, v in req.header_items()}
+            if provider == "anthropic":
+                self.assertEqual(headers["x-api-key"], "test-credential")
+                self.assertIn("anthropic-version", headers)
+            elif provider == "ollama":
+                self.assertNotIn("authorization", headers)
+            else:
+                self.assertEqual(headers["authorization"], "Bearer test-credential")
+            if req.get_method() == "GET":
+                self.assertEqual(req.full_url, info["base"] + "/models")
+                self.assertIsNone(req.data)
+                routes.append(provider)
+                return BytesIO(json.dumps({"data": [{"id": model}]}).encode())
+            packet = json.loads(req.data)
+            sent.append(packet["model"])
+            self.assertEqual(packet["model"], model)
+            self.assertFalse(packet["stream"])
+            self.assertNotIn("test-credential", str(packet))
+            self.assertNotIn("model_options", packet)
+            self.assertNotIn("tools", packet)
+            self.assertEqual(
+                packet[
+                    "max_completion_tokens" if provider == "openai" else "max_tokens"
+                ],
+                providers.MAX_OUTPUT,
+            )
+            if provider == "openrouter":
+                self.assertFalse(packet["provider"]["allow_fallbacks"])
+            if provider == "anthropic":
+                self.assertTrue(req.full_url.endswith("/messages"))
+                self.assertIn("resident", packet["system"])
+                self.assertEqual(len(packet["messages"]), 1)
+            else:
+                self.assertTrue(req.full_url.endswith("/chat/completions"))
+                self.assertEqual(len(packet["messages"]), 2)
+            context = json.loads(packet["messages"][-1]["content"])
+            self.assertIn("A skill swap", context["room_prompt"])
+            response = self.gateway.request("/v1/chat/completions", packet)
+            if provider == "anthropic":
+                response = {
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": response["choices"][0]["message"]["content"],
+                        }
+                    ],
+                    "stop_reason": "end_turn",
+                    "usage": {
+                        "input_tokens": 8,
+                        "cache_read_input_tokens": 2,
+                        "output_tokens": 5,
+                    },
+                }
+            return BytesIO(json.dumps(response).encode())
+
+        def exercise():
+            self.assertFalse(sent)
+            self.assertEqual(routes, [provider])
+            self.assertEqual(live.config().hermes_model, model)
+            self.make_host(profiles(3), live.config(), live.ResidencyServer)
+            self.start_scripted_event()
+            self.assertEqual(sent, [model] * 3)
+            self.assertEqual(self.event.state["model"], model)
+            accounts = self.server.sandbox.accounts.view(self.host)
+            self.assertAlmostEqual(
+                accounts["per_call_reservation_usd"],
+                (providers.MAX_INPUT * 0.25 + providers.MAX_OUTPUT * 1.25) / 1e6,
+            )
+            for account in accounts["agents"]:
+                self.assertEqual(account["wallet"]["spent_usd"], 9 / 1e6)
+                self.assertEqual(account["wallet"]["held_usd"], 0)
+                self.assertEqual(account["usage"][0]["status"], "recorded")
+            self.assertFalse(self.server.hermes.pending)
+            app = (server.PUBLIC / "app.js").read_text()
+            self.assertIn(info["name"] + " (" + model + ")", app)
+            self.assertNotIn("Hermes/Terra", app)
+
+        env = {info["key"]: "test-credential"} if info.get("key") else {}
+        with patch.dict(os.environ, env, clear=True), village.launcher() as live:
+            before = (
+                live.config,
+                live.ResidencyServer,
+                providers.budgets.CALL_HOLD,
+                providers.budgets.AgentAccounts,
+            )
+            village.setup(
+                provider,
+                source,
+                provider=provider,
+                model=model,
+                input_rate="0.25",
+                output_rate="1.25",
+            )
+            self.assertNotIn(
+                "test-credential", (root / provider / "setup.json").read_text()
+            )
+            with (
+                patch.object(
+                    urllib.request.OpenerDirector, "open", side_effect=respond
+                ),
+                patch.object(live, "run", side_effect=exercise),
+            ):
+                village.host(provider)
+            self.assertEqual(
+                before,
+                (
+                    live.config,
+                    live.ResidencyServer,
+                    providers.budgets.CALL_HOLD,
+                    providers.budgets.AgentAccounts,
+                ),
+            )
 
     def test_named_events_use_isolated_briefs_and_state(self):
         base = village.SANDBOX / ".data"

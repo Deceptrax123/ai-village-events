@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SANDBOX = ROOT / "sandbox"
 sys.path.insert(0, str(SANDBOX))
 
+import providers
 from residency import identity_document, onboarding
 from residency.budgets import dollars
 from residency.cohort_capacity import MAX_RESIDENTS
@@ -198,7 +199,20 @@ def launcher(directory=None, tailored=False):
         live.DATA, event.APP_ROOT, hermes.APP_ROOT, event.SYSTEM = original
 
 
-def setup(run=None, event_path=None):
+def setup(
+    run=None,
+    event_path=None,
+    *,
+    provider="hermes",
+    model=None,
+    input_rate=None,
+    output_rate=None,
+):
+    model = providers.selection(provider, model)
+    prices = providers.rates(provider, input_rate, output_rate)
+    if provider != "hermes" and not run:
+        raise ValueError("Choose a fresh --run name for this provider.")
+
     if event_path and not run:
         raise ValueError("Choose a fresh --run name for this event.")
     event = read_event(event_path) if event_path else None
@@ -218,10 +232,15 @@ def setup(run=None, event_path=None):
         if target.exists():
             raise ValueError(f"Existing setup preserved at {target}.")
         config = live.setup()
-        config.update(network_model="gpt-6.1-sol", network_reasoning_effort="high")
+        config.update(network_provider=provider, network_model=model)
+        if provider == "hermes":
+            config["network_reasoning_effort"] = "high"
+        else:
+            config["network_rates"] = prices
         if run:
             config["event_context"] = "custom" if event else "zugrama"
         live.private_json(target, config)
+    print(f"Resident model — {providers.PROVIDERS[provider]['name']} / {model}")
     print(f"Host settings and private join code written to {target}. No event started.")
     if run:
         print(f"Launch this host with python3 -B scripts/village.py host --run {run}")
@@ -240,8 +259,21 @@ def host(run):
         print(f"Hosting {event['name']} ({run})", flush=True)
     elif config.get("event_context") != "zugrama":
         raise ValueError("Missing event settings. Check the run name.")
+    provider = config.get("network_provider", "hermes")
+    model = providers.selection(provider, config.get("network_model"))
+    print(
+        f"Resident model — {providers.PROVIDERS[provider]['name']} / {model}",
+        flush=True,
+    )
     with launcher(directory, tailored) as live:
-        live.run()
+        if provider == "hermes":
+            live.run()
+        else:
+            prices = config.get("network_rates")
+            if not isinstance(prices, list) or len(prices) != 2:
+                raise ValueError("Missing provider rates for this run.")
+            with providers.direct_host(live, config):
+                live.run()
 
 
 def main():
@@ -254,9 +286,21 @@ def main():
         "prompt", help="Print the profile prompt for any agent"
     )
     prompt.add_argument("--event", type=Path, help="Path to your event.json")
-    new = commands.add_parser(
-        "setup", help="Create a fresh GPT-6.1 Sol / high host configuration"
+    prompt.add_argument("--provider", choices=providers.PROVIDERS, default="hermes")
+    prompt.add_argument(
+        "--model", help="Tell participants which model the organizer chose"
     )
+    listing = commands.add_parser(
+        "models", help="List provider model IDs without sending profiles"
+    )
+    listing.add_argument("--provider", choices=providers.PROVIDERS, required=True)
+    new = commands.add_parser(
+        "setup", help="Choose one provider and model for this event"
+    )
+    new.add_argument("--provider", choices=providers.PROVIDERS, default="hermes")
+    new.add_argument("--model", help="Exact model ID from the provider")
+    new.add_argument("--input-rate", help="Input USD per million tokens")
+    new.add_argument("--output-rate", help="Output USD per million tokens")
     new.add_argument("--event", type=Path, help="Path to your event.json")
     new.add_argument("--run", help="New private run name, required with --event")
     serve = commands.add_parser("host", help="Open a named host in the foreground")
@@ -282,9 +326,36 @@ def main():
         write_json(args.out, EVENTS["templates"][args.kind])
         print(f"Edit {args.out} before sharing the profile prompt.")
     elif args.command == "prompt":
-        print(profile_prompt(read_event(args.event) if args.event else None))
+        model = providers.selection(args.provider, args.model)
+        message = profile_prompt(read_event(args.event) if args.event else None)
+        if args.provider != "hermes" or model != providers.selection("hermes", None):
+            name = providers.PROVIDERS[args.provider]["name"]
+            message = (
+                f"The organizer plans to use {name} ({model}) for the resident agents.\n\n"
+                + message
+            )
+        print(message)
     elif args.command == "setup":
-        setup(args.run, args.event)
+        providers.selection(args.provider, args.model)
+        if args.provider not in ("hermes", "ollama") and sys.stdin.isatty():
+            if args.input_rate is None:
+                args.input_rate = input(
+                    "Input USD per million tokens for this model? "
+                ).strip()
+            if args.output_rate is None:
+                args.output_rate = input(
+                    "Output USD per million tokens for this model? "
+                ).strip()
+        setup(
+            args.run,
+            args.event,
+            provider=args.provider,
+            model=args.model,
+            input_rate=args.input_rate,
+            output_rate=args.output_rate,
+        )
+    elif args.command == "models":
+        print("\n".join(providers.models(args.provider)))
     elif args.command == "host":
         host(args.run)
     else:
@@ -299,5 +370,5 @@ if __name__ == "__main__":
     os.umask(0o077)
     try:
         main()
-    except (ValueError, OSError, AppError) as error:
+    except (ValueError, OSError, EOFError, AppError) as error:
         sys.exit(f"Stopped. {error}")

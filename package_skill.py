@@ -10,10 +10,13 @@ FILES = (
     "SKILL.md",
     "agents/openai.yaml",
     "assets/events.json",
+    "assets/providers.json",
     "assets/profile-prompt.txt",
     "assets/residents.json",
     "references/hosting.md",
+    "scripts/check_memory.py",
     "scripts/village.py",
+    "scripts/providers.py",
 )
 
 
@@ -24,7 +27,7 @@ def release_files():
         digest, name = line.split("  ", 1)
         content = (SKILL / name).read_bytes()
         if hashlib.sha256(content).hexdigest() != digest:
-            raise ValueError(f"Original Zugrama file has changed: {name}")
+            raise ValueError(f"Bundled sandbox file has changed: {name}")
         yield name, content
 
 

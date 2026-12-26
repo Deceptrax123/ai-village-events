@@ -34,7 +34,15 @@ You can also describe an event directly to your agent.
 
 Each named run has its own join code, database and audit records. The same template can be used for different groups. Memory retrieval stays scoped to each resident in their event.
 
-The coding agent helps you prepare the event. The original host runs the residents. Live networking uses Linux, Python 3.11+, the guarded Hermes gateway with GPT-6.1 Sol and high reasoning, and the local Mem0 service with Qwen3-4B and Qwen3-Embedding-0.6B. Supply the runtimes, model weights and provider access separately. The download contains no private participant records.
+## Which model should the agents use?
+
+I used GPT-6.1 Sol through Hermes at Zugrama. You can keep that setup or use OpenAI, Anthropic, Gemini, OpenRouter or Ollama. Choose one model per event. Everyone can still draft their profile in their own agent.
+
+> Use village-networking/SKILL.md to show me the models my provider lists. I use Anthropic. Help me choose one for this workshop and include it in the invitation. Leave the host idle.
+
+The [provider guide](skills/village-networking/references/hosting.md#choose-the-model-for-the-residents) covers the model list, environment variables, rates and per-call reservations. The organizer’s selection stays with the private run. The event file contains only the brief.
+
+Live events use Linux, Python 3.11+ and local Mem0 with Qwen3-4B and Qwen3-Embedding-0.6B. Supply the runtimes, model weights and provider access separately. The ZIP contains no private participant records.
 
 **[Follow the hosting guide](skills/village-networking/references/hosting.md)** for setup, profile import, the memory benchmark and starting the event.
 
@@ -59,7 +67,9 @@ At the [Zugrama AI Residency](https://deceptrax123.github.io/Zugrama-AI-Residenc
 
 ## Source and checks
 
-The [sandbox](skills/village-networking/sandbox/) is an unchanged copy of the 58 files from [Zugrama commit 77605f9](https://github.com/Deceptrax123/Zugrama-agent-networking-event/commit/77605f9234001aacaf3a923621be07bbd25805c3). The skill, profile prompt, conversion helper and guide are additions outside that directory. The original setting and prompts are available unchanged. For custom events, the launcher supplies your shared brief and adjusts the opening description of the event in memory. The queue, room rules, tools, memory service and day cycle are the same for all formats. Outcomes depend on the participants, models, timing and settings.
+The [sandbox](skills/village-networking/sandbox/) includes all 58 files from [Zugrama commit 77605f9](https://github.com/Deceptrax123/Zugrama-agent-networking-event/commit/77605f9234001aacaf3a923621be07bbd25805c3). Only [the memory service](skills/village-networking/sandbox/scripts/memory_service.py) differs. In testing, Qwen sometimes saved the words “attributed memory” from the example instead of what someone said. The extractor now asks for the speaker’s words and rejects that placeholder. The agent still decides what to write in its own notes. The embedding model and retrieval logic are unchanged.
+
+For custom events, the launcher supplies your shared brief and adjusts the opening description of the event in memory. The queue, room rules, tools, memory service and day cycle are the same for all formats. Outcomes depend on the participants, models, timing and settings.
 
 The packager verifies the [file manifest](sandbox.sha256) and includes only the listed source files and skill resources. From the repository root, run the following commands.
 
@@ -68,6 +78,6 @@ python3 package_skill.py
 python3 -B -m unittest discover -s tests -v
 ```
 
-The tests use fictional residents, the original scripted gateway and simulated responses at the local model service boundary. The live model benchmark is a separate check.
+The tests use fictional residents, the original scripted gateway and simulated responses for provider and memory APIs. The live model benchmark is a separate check.
 
 [Newsreader license](assets/fonts/newsreader-LICENSE.txt) · [DM Sans license](assets/fonts/dm-sans-LICENSE.txt)
