@@ -1,4 +1,4 @@
 interface:
   display_name: "The Last Human Residency"
-  short_description: "Draft your profile or host an AI village networking event"
-  default_prompt: "Use $village-networking to run a small networking event with the example residents and show me who met whom."
+  short_description: "Tailor an AI village event or draft a participant profile"
+  default_prompt: "Use $village-networking to help me plan an event. Ask what I’m hosting, draft a brief for the agents and give me a profile prompt to share with participants."

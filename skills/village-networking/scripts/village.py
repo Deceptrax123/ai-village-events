@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Prepare reviewed profiles for the original Zugrama networking host."""
+"""Prepare profiles and host events with the original Zugrama sandbox."""
 
 import argparse
 import json
 import os
+import re
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -102,27 +104,163 @@ def prepare(profiles, limit, reserve):
     return rows
 
 
-def setup():
-    # Only initialize a new run. Let the upstream launcher own its setup format.
-    sys.path.insert(0, str(SANDBOX / "scripts"))
-    import live_residency as live
+EVENTS = json.loads((ROOT / "assets/events.json").read_text(encoding="utf-8"))
+LIMITS = {"name": 100, "setting": 800, "brief": 3000, "question": 500}
 
-    target = live.DATA / "setup.json"
-    if target.exists():
-        raise ValueError(f"Existing setup preserved at {target}.")
-    config = live.setup()
-    config.update(network_model="gpt-6.1-sol", network_reasoning_effort="high")
-    live.private_json(target, config)
+
+def read_event(path):
+    if path.stat().st_size > 64 * 1024:
+        raise ValueError("Event file exceeds 64 KB.")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or data.keys() != LIMITS.keys():
+        raise ValueError("Use only name, setting, brief and question in event.json.")
+    result = {}
+    for key, size in LIMITS.items():
+        value = data[key]
+        if not isinstance(value, str) or len(value) > size:
+            raise ValueError(f"Use up to {size} characters of text for {key}.")
+        value = value.strip()
+        if not value and key != "setting":
+            raise ValueError(f"Fill in the event {key}.")
+        if re.search(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\ud800-\udfff]", value) or (
+            key == "name" and ("\n" in value or "\t" in value)
+        ):
+            raise ValueError(f"Unexpected control character in event {key}.")
+        result[key] = value
+    return result
+
+
+def profile_prompt(event=None):
+    prompt = (ROOT / "assets/profile-prompt.txt").read_text(encoding="utf-8").strip()
+    if event is None:
+        return prompt
+    # The host's text stays out of the participant's trusted instructions.
+    return "\n\n".join(
+        (
+            EVENTS["profileIntro"],
+            json.dumps(event, ensure_ascii=False, indent=2),
+            prompt.split("\n\n", 1)[1],
+        )
+    )
+
+
+def room_prompt(event):
+    parts = [
+        "# " + event["name"],
+        event["setting"],
+        event["brief"],
+        "## A question for participants\n\n" + event["question"],
+        "These are invitations. You choose whom to meet, what to discuss and whether to collaborate.",
+    ]
+    return "\n\n".join(part for part in parts if part) + "\n"
+
+
+def write_json(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with path.open("x", encoding="utf-8") as file:
+        json.dump(data, file, ensure_ascii=False, indent=2)
+        file.write("\n")
+
+
+def run_directory(run):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,47}", run):
+        raise ValueError(
+            "Choose a run name of 1–48 lowercase letters, digits, - or _. Start with a letter or digit."
+        )
+    path = SANDBOX / ".data/events" / run
+    if path.resolve() != path:
+        raise ValueError("Choose a run directory without symlinks.")
+    return path
+
+
+@contextmanager
+def launcher(directory=None, tailored=False):
+    """The original launcher serves one cohort per process on port 7380."""
+    if str(SANDBOX / "scripts") not in sys.path:
+        sys.path.insert(0, str(SANDBOX / "scripts"))
+    import live_residency as live
+    from residency import event, hermes
+
+    original = live.DATA, event.APP_ROOT, hermes.APP_ROOT, event.SYSTEM
+    try:
+        if directory is not None:
+            live.DATA = directory
+        if tailored:
+            # Only these two modules read USER.md. Leave service, storage and
+            # tool roots in the original sandbox. Host input stays in user context.
+            event.APP_ROOT = hermes.APP_ROOT = directory
+            event.SYSTEM = event.SYSTEM.replace(
+                "an open-ended residency networking test",
+                "the event described in room_prompt",
+            )
+        yield live
+    finally:
+        live.DATA, event.APP_ROOT, hermes.APP_ROOT, event.SYSTEM = original
+
+
+def setup(run=None, event_path=None):
+    if event_path and not run:
+        raise ValueError("Choose a fresh --run name for this event.")
+    event = read_event(event_path) if event_path else None
+    directory = run_directory(run) if run is not None else None
+    with launcher(directory) as live:
+        if directory is not None:
+            try:
+                directory.mkdir(parents=True, mode=0o700)
+            except FileExistsError:
+                raise ValueError(
+                    f"Run {run} already exists. Choose another name or reopen it with host --run {run}."
+                ) from None
+            if event:
+                write_json(directory / "event.json", event)
+                (directory / "USER.md").write_text(room_prompt(event), encoding="utf-8")
+        target = live.DATA / "setup.json"
+        if target.exists():
+            raise ValueError(f"Existing setup preserved at {target}.")
+        config = live.setup()
+        config.update(network_model="gpt-6.1-sol", network_reasoning_effort="high")
+        if run:
+            config["event_context"] = "custom" if event else "zugrama"
+        live.private_json(target, config)
     print(f"Host settings and private join code written to {target}. No event started.")
+    if run:
+        print(f"Launch this host with python3 -B scripts/village.py host --run {run}")
+
+
+def host(run):
+    directory = run_directory(run)
+    config = json.loads((directory / "setup.json").read_text(encoding="utf-8"))
+    tailored = config.get("event_context") == "custom"
+    if tailored:
+        event = read_event(directory / "event.json")
+        if (directory / "USER.md").read_text(encoding="utf-8") != room_prompt(event):
+            raise ValueError(
+                "The saved room prompt differs from the event. Restore the original files."
+            )
+        print(f"Hosting {event['name']} ({run})", flush=True)
+    elif config.get("event_context") != "zugrama":
+        raise ValueError("Missing event settings. Check the run name.")
+    with launcher(directory, tailored) as live:
+        live.run()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("prompt", help="Print the profile prompt for any agent")
-    commands.add_parser(
+    template = commands.add_parser("template", help="Write an editable event file")
+    template.add_argument("kind", choices=EVENTS["templates"])
+    template.add_argument("--out", type=Path, default=Path("event.json"))
+    prompt = commands.add_parser(
+        "prompt", help="Print the profile prompt for any agent"
+    )
+    prompt.add_argument("--event", type=Path, help="Path to your event.json")
+    new = commands.add_parser(
         "setup", help="Create a fresh GPT-6.1 Sol / high host configuration"
     )
+    new.add_argument("--event", type=Path, help="Path to your event.json")
+    new.add_argument("--run", help="New private run name, required with --event")
+    serve = commands.add_parser("host", help="Open a named host in the foreground")
+    serve.add_argument("--run", required=True, help="Name chosen during setup")
     collect = commands.add_parser(
         "prepare", help="Make a local file for the host to review"
     )
@@ -140,16 +278,18 @@ def main():
     )
     collect.add_argument("--out", type=Path, default=Path("runs/cohort.json"))
     args = parser.parse_args()
-    if args.command == "prompt":
-        print((ROOT / "assets/profile-prompt.txt").read_text(encoding="utf-8").strip())
+    if args.command == "template":
+        write_json(args.out, EVENTS["templates"][args.kind])
+        print(f"Edit {args.out} before sharing the profile prompt.")
+    elif args.command == "prompt":
+        print(profile_prompt(read_event(args.event) if args.event else None))
     elif args.command == "setup":
-        setup()
+        setup(args.run, args.event)
+    elif args.command == "host":
+        host(args.run)
     else:
         rows = prepare(read_profiles(args.profiles), args.limit_usd, args.reserve_usd)
-        args.out.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        with args.out.open("x", encoding="utf-8") as file:
-            json.dump(rows, file, ensure_ascii=False, indent=2)
-            file.write("\n")
+        write_json(args.out, rows)
         print(
             f"Prepared {len(rows)} profiles in {args.out}. Review the import in Agent setup. No event started."
         )

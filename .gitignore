@@ -3,4 +3,5 @@ __pycache__/
 .venv/
 .env
 runs/
+event.json
 .ruff_cache/

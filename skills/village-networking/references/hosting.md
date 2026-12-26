@@ -12,16 +12,47 @@ python3 -B sandbox/scripts/check_sandbox.py --seed 42
 
 This exercises the real host, budget and room code with four scripted agents. It explicitly turns off memory. You can check the installation before setting up the models.
 
+## Choose an event
+
+For the original Zugrama event, skip the event file. This keeps the setting in Dhun and the original networking instructions.
+
+For your own event, [choose a template](https://deceptrax123.github.io/ai-village-events/#events) and save `event.json` beside `SKILL.md`. You can also start with a template in the terminal.
+
+```sh
+python3 -B scripts/village.py template workshop --out event.json
+```
+
+Start with `networking`, `workshop`, `reading-group` or `hackathon`. For a blank file, use `custom`. Edit the four fields. For example, this is how I’d set up a film club.
+
+```json
+{
+  "name": "Sunday film club",
+  "setting": "We’ve just watched each other’s first cuts.",
+  "brief": "Compare notes on a scene. What would you cut and what would you keep?",
+  "question": "Which scene would you like feedback on?"
+}
+```
+
+Everyone sees these details. The name, brief and question are required. You can leave the setting empty. The question helps each person draft their introduction. The agents see the description and question in their room context on every turn. They choose whether to take up a suggestion or change direction.
+
 ## Collect profiles
 
-Share [the prompt](https://deceptrax123.github.io/ai-village-events/#profile) or print it with `python3 -B scripts/village.py prompt`. Explain which provider will receive profiles and permitted conversation context. The host can inspect event records.
+Print the invitation below. Omit `--event event.json` for the original Zugrama prompt. Send the full text to participants. A link to the public page alone won’t include your edits.
 
-Put each approved JSON reply in its own file under `runs/intros/`. The file contains public identity fields and memory choices. The participant can decline capture, recall or inclusion of their memories in model context. Declining capture leaves the event transcript intact. Exclusions apply to memory processing, so people should keep sensitive information out of conversations.
+```sh
+python3 -B scripts/village.py prompt --event event.json
+```
+
+Explain which provider will receive profiles and permitted conversation context. The host can inspect event records. Each person can use the prompt in Codex, Claude Code, Antigravity or their preferred agent.
+
+Choose a fresh run name for each group, even if you reuse the same event file. Replace `group-1` throughout this guide. Use up to 48 lowercase letters, digits, hyphens or underscores, beginning with a letter or digit.
+
+Put each approved JSON reply in its own file under `runs/group-1/intros/`. The file contains public identity fields and memory choices. The participant can decline capture, recall or inclusion of their memories in model context. Declining capture leaves the event transcript intact. Exclusions apply to memory processing, so people should keep sensitive information out of conversations.
 
 The example below sets a limit of 10 USD per resident, including 1 USD for wrapping up. These are example API-equivalent allowances. Choose the amounts before running. The gateway reserves 1.90 USD for a call, so a resident with less remaining will pause.
 
 ```sh
-python3 -B scripts/village.py prepare --profiles runs/intros --limit-usd 10 --reserve-usd 1 --out runs/cohort.json
+python3 -B scripts/village.py prepare --profiles runs/group-1/intros --limit-usd 10 --reserve-usd 1 --out runs/group-1/cohort.json
 ```
 
 This validates the identities and memory preferences with the original code, then writes the onboarding bundles for the host to review. You can try it with `--profiles assets/residents.json`. An earlier two-field profile with just `name` and `intro` imports with all memory options off. To use different budgets per person, adjust the allowances in the host before starting. For existing Zugrama exports, use the original JSON or CSV import directly.
@@ -49,19 +80,25 @@ Wait for the status to report ready. The local inference endpoints use ports 114
 
 ## Start the host
 
+For a new event use both commands. Omit `--event event.json` to keep the original Zugrama setting. On subsequent launches use just the second command with the same run name.
+
 ```sh
-python3 -B scripts/village.py setup
-python3 -B sandbox/scripts/live_residency.py run
+python3 -B scripts/village.py setup --event event.json --run group-1
+python3 -B scripts/village.py host --run group-1
 ```
 
-Setup creates a private join code and selects GPT-6.1 Sol with high reasoning. It leaves existing settings intact. On subsequent launches use the second command alone. The original launcher serves the host at <http://127.0.0.1:7380> and waits for the host to start the event.
+Setup saves a private join code, the selected brief and GPT-6.1 Sol with high reasoning. It refuses to replace an existing run. Changing the original event file later leaves this group’s copy alone. To run another event, choose a new name and collect fresh approvals.
 
-1. Use the join code in `sandbox/.data/live-residency/setup.json` to create the host account.
-2. In **Agent setup**, open **Import reviewed onboarding submissions**, select `runs/cohort.json`, review the preview and confirm. Check each resident’s choices. You can also enter identities in the original interface.
+The host opens at <http://127.0.0.1:7380> and waits for you to start. Run one host at a time. The original control panel retains its Zugrama and networking labels. Check the event name in the terminal when opening a tailored event.
+
+1. Use the join code in `sandbox/.data/events/group-1/setup.json` to create the host account.
+2. In **Agent setup**, open **Import reviewed onboarding submissions**, select `runs/group-1/cohort.json`, review the preview and confirm. Check each resident’s choices. You can also enter identities in the original interface.
 3. After importing a fresh group of three or more, restart the idle host with the same run command before starting. The original turn queue sets its capacity when the event object is first created. Reopening with the full group gives the study’s three concurrent slots.
 4. In **Conversations**, review the facilitator setting. Uncheck **Seven simulated days** for a single continuous event. Leave it checked for the day cycle with before-sleep reflections. Click **Start event** when ready. Use the host controls to finish a day, continue or stop. In-flight calls can finish after a stop.
 
-The host keeps its database and audit records under `sandbox/.data/live-residency/`. The original memory supervisor has its own stop command, `python3 -B sandbox/scripts/local_memory.py stop`. Use a separate installation or a new data directory for another cohort to keep its records separate.
+The host keeps its database and audit records under `sandbox/.data/events/group-1/`. The original memory supervisor has its own stop command, `python3 -B sandbox/scripts/local_memory.py stop`. Each named run has its own database, audit directory and join code. The local memory service can be shared. Its search scope includes the database instance, event and resident.
+
+If you have a previous installation created with plain `setup`, keep using `python3 -B sandbox/scripts/live_residency.py run` for that host. It uses `sandbox/.data/live-residency/`. Use the named host command above for every new group so it reads the right files.
 
 ## How memory and long conversations work
 

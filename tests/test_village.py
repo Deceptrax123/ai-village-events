@@ -8,7 +8,7 @@ from contextlib import ExitStack
 from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from zipfile import ZipFile
 
 import package_skill
@@ -67,6 +67,31 @@ class ReleaseTest(unittest.TestCase):
             self.assertFalse(items[0]["memory"][field])
             self.assertTrue(items[1]["memory"][field])
 
+    def test_event_validation(self):
+        event = village.EVENTS["templates"]["workshop"]
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "event.json"
+            for invalid in [
+                [],
+                {**event, "name": "A\nB"},
+                {**event, "brief": " "},
+                {**event, "setting": False},
+                {**event, "question": "x" * 501},
+                {**event, "memory": {"network_context": True}},
+                {**event, "join_code": "should never be included"},
+                {**event, "model": "a different model"},
+                village.EVENTS["templates"]["custom"],
+            ]:
+                path.write_text(json.dumps(invalid))
+                with self.assertRaises(ValueError):
+                    village.read_event(path)
+            path.write_text(json.dumps(event))
+            with self.assertRaises(ValueError):
+                village.setup(event_path=path)
+            for run in ("", "../old", "group/b", ".data", "-flag", "a" * 49):
+                with self.assertRaises(ValueError):
+                    village.run_directory(run)
+
     def test_download(self):
         with TemporaryDirectory() as directory:
             path = Path(directory)
@@ -113,6 +138,29 @@ class ReleaseTest(unittest.TestCase):
                 json.loads((root / "runs/cohort.json").read_text()),
                 village.prepare(profiles(3), "10", "1"),
             )
+            for kind, event in village.EVENTS["templates"].items():
+                out = f"runs/{kind}.json"
+                run(script, "template", kind, "--out", out)
+                if kind == "custom":
+                    event = {
+                        "name": "Sunday film club 🎥",
+                        "setting": "",
+                        "brief": "Talk about the opening shot.",
+                        "question": "Which scene would you cut?",
+                    }
+                    (root / out).write_text(json.dumps(event))
+                prompt = run(script, "prompt", "--event", out).strip()
+                self.assertEqual(prompt, village.profile_prompt(event))
+                self.assertIn(event["question"], prompt)
+                self.assertIn("Ask me separately", prompt)
+                self.assertNotIn("at a networking event", prompt)
+                run(script, "setup", "--event", out, "--run", kind)
+                host = root / "sandbox/.data/events" / kind
+                self.assertEqual(json.loads((host / "event.json").read_text()), event)
+                self.assertIn(event["brief"], (host / "USER.md").read_text())
+                self.assertEqual((host / "setup.json").stat().st_mode & 0o077, 0)
+                self.assertFalse((host / "state").exists())
+            self.assertIn("Dhun", (root / "sandbox/USER.md").read_text())
             check = json.loads(run("sandbox/scripts/check_sandbox.py", "--seed", "42"))
             self.assertEqual(check["completed_calls"], 4)
 
@@ -122,16 +170,17 @@ class HostTest(unittest.TestCase):
         self.resources = ExitStack()
         self.addCleanup(self.resources.close)
 
-    def make_host(self, people):
-        tests_dir = village.SANDBOX / ".data"
-        tests_dir.mkdir(mode=0o700, exist_ok=True)
-        directory = self.resources.enter_context(TemporaryDirectory(dir=tests_dir))
-        config = Settings(
-            data_dir=Path(directory) / "state",
-            join_code="local-test-invitation",
-            hermes_model="gpt-6.1-sol",
-            hermes_reasoning_effort="high",
-        )
+    def make_host(self, people, config=None):
+        if config is None:
+            tests_dir = village.SANDBOX / ".data"
+            tests_dir.mkdir(mode=0o700, exist_ok=True)
+            directory = self.resources.enter_context(TemporaryDirectory(dir=tests_dir))
+            config = Settings(
+                data_dir=Path(directory) / "state",
+                join_code="local-test-invitation",
+                hermes_model="gpt-6.1-sol",
+                hermes_reasoning_effort="high",
+            )
         self.gateway = ScriptedGateway({})
 
         def open_server():
@@ -211,6 +260,71 @@ class HostTest(unittest.TestCase):
         self.assertEqual(self.event.state["completed_calls"], len(members))
         self.assertEqual(self.event.state["message_count"], len(members))
         self.assertIsNone(self.event.state["max_calls"])
+
+    def test_named_events_use_isolated_briefs_and_state(self):
+        base = village.SANDBOX / ".data"
+        base.mkdir(exist_ok=True, mode=0o700)
+        root = Path(self.resources.enter_context(TemporaryDirectory(dir=base)))
+        self.resources.enter_context(
+            patch.object(village, "run_directory", side_effect=lambda run: root / run)
+        )
+        source = root / "event.json"
+        seen = []
+        with village.launcher() as live:
+            original = live.DATA
+            for kind in ("workshop", "reading-group", "original"):
+                event = village.EVENTS["templates"].get(kind)
+                source.write_text(json.dumps(event))
+                village.setup(kind, source if event else None)
+                self.assertEqual(live.DATA, original)
+                directory = root / kind
+                with self.assertRaises(ValueError):
+                    village.setup(kind)
+                source.unlink()
+
+                def exercise(directory=directory, event=event):
+                    self.assertEqual(live.DATA, directory)
+                    config = live.config()
+                    self.assertEqual(config.data_dir, directory / "state")
+                    members = self.make_host(profiles(3), config)
+                    seen.append(
+                        (
+                            config.join_code,
+                            self.store.instance_id,
+                            self.server.semantic.scope(members[0]),
+                        )
+                    )
+                    self.gateway.request = Mock(wraps=self.gateway.request)
+                    self.start_scripted_event()
+                    calls = [
+                        call.args[1]["messages"]
+                        for call in self.gateway.request.call_args_list
+                        if call.args[0] == "/v1/chat/completions"
+                    ]
+                    self.assertEqual(len(calls), len(members))
+                    for system, user in calls:
+                        room = json.loads(user["content"])["room_prompt"]
+                        if event:
+                            self.assertEqual(room, village.room_prompt(event))
+                            self.assertNotIn("Dhun", room)
+                            self.assertNotIn(event["brief"], system["content"])
+                            self.assertNotIn("networking test", system["content"])
+                            self.assertIn("three or more residents", system["content"])
+                        else:
+                            self.assertEqual(
+                                room, (village.SANDBOX / "USER.md").read_text()
+                            )
+                            self.assertIn("networking test", system["content"])
+
+                with patch.object(live, "run", side_effect=exercise):
+                    village.host(kind)
+                self.assertEqual(live.DATA, original)
+                if event:
+                    (directory / "USER.md").write_text("wrong brief")
+                    with self.assertRaisesRegex(ValueError, "differs"):
+                        village.host(kind)
+        for column in zip(*seen):
+            self.assertEqual(len(set(column)), 3)
 
     def test_group_visibility_and_rejoin(self):
         a, b, c, d = self.make_host(profiles(4))

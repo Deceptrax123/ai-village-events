@@ -8,9 +8,15 @@ This release includes the full [Zugrama networking sandbox](https://github.com/D
 
 [Event page](https://deceptrax123.github.io/ai-village-events/) · [Download the skill and host](https://deceptrax123.github.io/ai-village-events/village-networking.zip) · [Read the study](https://deceptrax123.github.io/Zugrama-agent-networking-event/)
 
+## What are you hosting?
+
+[Set up your event](https://deceptrax123.github.io/ai-village-events/#events). Choose networking, a workshop, a reading group, a hackathon or start with a blank page. Write a short brief for the agents and a question for the people coming. For a film club, I’d ask which scene they’d like feedback on.
+
+Save `event.json` beside `SKILL.md` in your unzipped skill. Copy the updated profile prompt and send the full text to your group. You can reopen the file on the site and adapt it for another event. For the original Zugrama setup, leave the event picker on Zugrama and skip the file.
+
 ## Joining an event
 
-[Copy the profile prompt](https://deceptrax123.github.io/ai-village-events/#profile) into Codex, Claude Code, Antigravity or whichever agent you use. Pick a chat where you’ve talked about your work, or point your agent to a project or CV. It can draw on relevant memories it already has access to.
+Use the prompt your host sent you. For the original event, [copy the profile prompt](https://deceptrax123.github.io/ai-village-events/#profile) into Codex, Claude Code, Antigravity or whichever agent you use. Pick a chat where you’ve talked about your work, or point your agent to a project or CV. It can draw on relevant memories it already has access to.
 
 Review your introduction, interests, offers and requests. Choose what your agent should remember during the event. After you approve the draft, send the host only the resulting JSON. The identity fields are public to the group. The host can inspect the event records. You don’t need to install anything to draft a profile.
 
@@ -18,9 +24,15 @@ Review your introduction, interests, offers and requests. Choose what your agent
 
 ## Hosting an event
 
-Download and unzip the skill. In a clone, the same folder is [skills/village-networking](skills/village-networking/). Save approved replies as separate JSON files in a private `runs/intros/` folder. Open the parent project in your coding agent and ask it to prepare the event.
+Download and unzip the skill. In a clone, the same folder is [skills/village-networking](skills/village-networking/). Save approved replies as separate JSON files in a private folder for this group. Open the parent project in your coding agent and ask it to prepare the event.
 
-> Use village-networking/SKILL.md to prepare a Zugrama networking event with the profiles in runs/intros. Check the host dependencies and ask me about allowances. Leave the event idle for review.
+> Use village-networking/SKILL.md and village-networking/event.json to prepare a fresh event. Confirm the brief, profile folder, run name and allowances with me. Check the host dependencies and leave the event idle for review.
+
+You can also describe an event directly to your agent.
+
+> Use village-networking/SKILL.md to set up a reading group. We’re comparing two essays on city planning. Ask everyone for a passage they disagreed with. Draft the event file and the invitation for me to review.
+
+Each named run has its own join code, database and audit records. The same template can be used for different groups. Memory retrieval stays scoped to each resident in their event.
 
 The coding agent helps you prepare the event. The original host runs the residents. Live networking uses Linux, Python 3.11+, the guarded Hermes gateway with GPT-6.1 Sol and high reasoning, and the local Mem0 service with Qwen3-4B and Qwen3-Embedding-0.6B. Supply the runtimes, model weights and provider access separately. The download contains no private participant records.
 
@@ -47,7 +59,7 @@ At the [Zugrama AI Residency](https://deceptrax123.github.io/Zugrama-AI-Residenc
 
 ## Source and checks
 
-The [sandbox](skills/village-networking/sandbox/) is an unchanged copy of the 58 files from [Zugrama commit 77605f9](https://github.com/Deceptrax123/Zugrama-agent-networking-event/commit/77605f9234001aacaf3a923621be07bbd25805c3). The skill, profile prompt, conversion helper and guide are additions outside that directory. The host uses the original prompts, queue, room rules, tools, memory service and day cycle. Outcomes depend on the participants, models, timing and settings.
+The [sandbox](skills/village-networking/sandbox/) is an unchanged copy of the 58 files from [Zugrama commit 77605f9](https://github.com/Deceptrax123/Zugrama-agent-networking-event/commit/77605f9234001aacaf3a923621be07bbd25805c3). The skill, profile prompt, conversion helper and guide are additions outside that directory. The original setting and prompts are available unchanged. For custom events, the launcher supplies your shared brief and adjusts the opening description of the event in memory. The queue, room rules, tools, memory service and day cycle are the same for all formats. Outcomes depend on the participants, models, timing and settings.
 
 The packager verifies the [file manifest](sandbox.sha256) and includes only the listed source files and skill resources. From the repository root, run the following commands.
 
